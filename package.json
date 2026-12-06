@@ -1,0 +1,9 @@
+{
+  "name": "cisiem-web",
+  "version": "1.0.0",
+  "main": "server.js",
+  "dependencies": {
+    "csv-parser": "^3.2.1",
+    "express": "^5.3.0"
+  }
+}

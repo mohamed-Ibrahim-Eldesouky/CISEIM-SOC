@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CISEIM | Network Security Operations Center</title>
+    <link rel="stylesheet" href="style.css?v=8">
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <div id="loginView" class="login-wrapper">
+        <form id="loginForm" class="login-card" aria-labelledby="loginHeading">
+            <div class="login-header">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <h1 id="loginHeading">CISEIM <span>SOC</span></h1>
+            </div>
+            <p class="login-sub">Authenticate to access network telemetry</p>
+
+            <label for="loginEmail">Email / Username</label>
+            <input type="text" id="loginEmail" required autocomplete="username" placeholder="user or admin">
+
+            <label for="loginPassword">Password</label>
+            <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••">
+
+            <div id="loginError" class="login-error hidden" role="alert">Invalid email or password</div>
+            <button type="submit" class="btn-track login-btn">Sign In</button>
+        </form>
+    </div>
+
+    <div id="appView" class="hidden">
+        <header class="topbar">
+            <div class="brand">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <h1>CISEIM <span>SOC</span></h1>
+                <span class="badge" id="roleBadge">ROLE</span>
+            </div>
+            <div class="topbar-right">
+                <div class="status-meta" id="kpiCursor" aria-live="polite">Dataset: 0 flows</div>
+                <button id="logoutBtn" class="btn-secondary">Logout</button>
+            </div>
+        </header>
+
+        <main id="main-content" class="container">
+
+            <!-- رسالة تحذير حمراء فورية عند تلاعب أي شخص بملف traffic.csv -->
+            <div id="tamperBanner" class="tamper-banner hidden" role="alert">
+                <div id="tamperText"></div>
+                <button id="resetBaselineBtn" class="btn-secondary btn-mini admin-only">Accept New Baseline</button>
+            </div>
+
+            <section id="sec-overview" class="section-block admin-only" aria-labelledby="heading-overview">
+                <div class="section-title">
+                    <h2 id="heading-overview">1. Security Posture Overview</h2>
+                    <span>Always-on live telemetry summary</span>
+                </div>
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <span class="kpi-label">INGESTED FLOWS</span>
+                        <h3 id="kpiEvents">0</h3>
+                        <small>Total processed packets</small>
+                    </div>
+                    <div class="kpi-card drop-border">
+                        <span class="kpi-label">FIREWALL DROPPED</span>
+                        <h3 id="kpiDropped">0</h3>
+                        <small>Blocked by active SOC rules</small>
+                    </div>
+                    <div class="kpi-card crit-border">
+                        <span class="kpi-label">CRITICAL ALERTS</span>
+                        <h3 id="kpiCritical">0</h3>
+                        <small>High-payload Exploits / Shellcode</small>
+                    </div>
+                    <div class="kpi-card high-border">
+                        <span class="kpi-label">HIGH SEVERITY</span>
+                        <h3 id="kpiHigh">0</h3>
+                        <small>DoS / Exploits / Exfiltration</small>
+                    </div>
+                    <div class="kpi-card med-border">
+                        <span class="kpi-label">MEDIUM SEVERITY</span>
+                        <h3 id="kpiMedium">0</h3>
+                        <small>Recon / Scans / Fuzzers</small>
+                    </div>
+                </div>
+            </section>
+
+            <div id="adminTabBar" class="tab-bar admin-only" role="tablist" aria-label="SOC Operational Views">
+                <button id="tab-analytics" class="tab-btn active" role="tab" aria-selected="true" aria-controls="sec-analytics" data-target="sec-analytics">2. Threat Intelligence</button>
+                <button id="tab-alerts" class="tab-btn" role="tab" aria-selected="false" aria-controls="sec-alerts" tabindex="-1" data-target="sec-alerts">3. Security Alerts <span class="tab-count" id="tabAlertBadge">0</span></button>
+                <button id="tab-logs" class="tab-btn" role="tab" aria-selected="false" aria-controls="sec-logs" tabindex="-1" data-target="sec-logs">4. Live Flow Logs</button>
+                <button id="tab-soar" class="tab-btn" role="tab" aria-selected="false" aria-controls="sec-soar" tabindex="-1" data-target="sec-soar">5. Firewall &amp; SOAR <span class="tab-count" id="tabBlockBadge">0</span></button>
+            </div>
+
+            <section id="sec-analytics" class="section-block view-panel admin-only" role="tabpanel" aria-labelledby="tab-analytics">
+                <div class="section-title">
+                    <h2>2. Threat Intelligence &amp; Traffic Analytics</h2>
+                    <span>Real-time classification &amp; external source ranking</span>
+                </div>
+                <div class="analytics-grid">
+                    <div class="card">
+                        <div class="card-header"><h3>Attack Classification Breakdown</h3></div>
+                        <div id="categoryBars" class="bar-list"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h3>Top Unknown External IPs</h3><span class="sub">Track or Block</span></div>
+                        <div id="topSourcesList" class="source-list"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h3>Protocol Breakdown</h3></div>
+                        <div id="protocolList" class="proto-grid"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-alerts" class="section-block view-panel hidden admin-only" role="tabpanel" aria-labelledby="tab-alerts">
+                <div class="section-title">
+                    <h2>3. Correlated Security Alerts</h2>
+                    <div class="filter-bar">
+                        <input type="text" id="searchInput" aria-label="Filter alerts by IP, rule, or service" placeholder="Filter by IP, rule, or service...">
+                        <select id="severityFilter" aria-label="Filter alerts by severity">
+                            <option value="ALL">All Severities</option>
+                            <option value="CRITICAL">Critical</option>
+                            <option value="HIGH">High</option>
+                            <option value="MEDIUM">Medium</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="table-wrap" tabindex="0" role="region" aria-label="Correlated Security Alerts Table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Time (UTC)</th>
+                                    <th scope="col">Severity</th>
+                                    <th scope="col">Rule</th>
+                                    <th scope="col">MITRE</th>
+                                    <th scope="col">Detection Signature</th>
+                                    <th scope="col">Source IP</th>
+                                    <th scope="col">Target</th>
+                                    <th scope="col">Service</th>
+                                    <th scope="col">Status</th>
+                                    <th scope="col">SOC Response</th>
+                                </tr>
+                            </thead>
+                            <tbody id="alertsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-logs" class="section-block view-panel hidden" role="tabpanel" aria-labelledby="tab-logs">
+                <div class="section-title">
+                    <h2>Live Normalized Network Flow Logs</h2>
+                    <div class="filter-bar">
+                        <input type="text" id="logIpFilter" aria-label="Track specific IP address" placeholder="Track specific IP (e.g. 185.220.101.4)...">
+                        <select id="logIpDirection" aria-label="Filter direction">
+                            <option value="BOTH">Source or Destination</option>
+                            <option value="SRC">Source IP Only</option>
+                            <option value="DST">Destination IP Only</option>
+                        </select>
+                        <button id="clearLogIpBtn" class="btn-secondary">Clear</button>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="table-wrap" tabindex="0" role="region" aria-label="Live Network Flow Logs Table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Event ID</th>
+                                    <th scope="col">Time</th>
+                                    <th scope="col">Source IP</th>
+                                    <th scope="col">Destination</th>
+                                    <th scope="col">Proto / Svc</th>
+                                    <th scope="col">Bytes (Src/Dst)</th>
+                                    <th scope="col">Rate (pkt/s)</th>
+                                    <th scope="col">Classification</th>
+                                    <th scope="col">Firewall Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="eventsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-soar" class="section-block view-panel hidden admin-only" role="tabpanel" aria-labelledby="tab-soar">
+                <div class="section-title">
+                    <h2>5. Firewall Access Control &amp; SOAR Containment</h2>
+                    <span>Manage blocked IPs, host isolation &amp; analyst audit trail</span>
+                </div>
+                <div class="soar-grid">
+                    <div class="card">
+                        <div class="card-header"><h3>Perimeter Firewall IP Policy (Block / Allow)</h3></div>
+                        <div class="form-row">
+                            <input type="text" id="manualIpInput" aria-label="External IP address to block" placeholder="External IP (e.g. 185.220.101.4)">
+                            <input type="text" id="manualReasonInput" aria-label="Reason for blocking IP" placeholder="Reason">
+                            <button id="manualBlockBtn" class="btn-danger">Block IP</button>
+                        </div>
+                        <div class="table-wrap small-wrap" tabindex="0" role="region" aria-label="Blocked IP Addresses Table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Blocked IP</th>
+                                        <th scope="col">Dropped</th>
+                                        <th scope="col">Reason</th>
+                                        <th scope="col">Policy</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="blockedTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header"><h3>Internal Host Quarantine &amp; SOAR Audit Log</h3></div>
+                        <div class="form-row">
+                            <input type="text" id="quarantineIpInput" aria-label="Internal host IP to quarantine" placeholder="Internal Host IP (e.g. 10.10.1.50)">
+                            <button id="quarantineBtn" class="btn-warn">Quarantine Host</button>
+                        </div>
+                        <div id="quarantineChips" class="chip-row"></div>
+                        <div id="auditLogList" class="audit-list" tabindex="0" role="region" aria-label="SOAR Analyst Audit Log"></div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script src="app.js?v=8"></script>
+</body>
+</html>
